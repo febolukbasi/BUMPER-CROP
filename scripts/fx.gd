@@ -140,6 +140,8 @@ func word(text: String, pos: Vector3, color := Color("ffe14d"), size := 1.0, tim
 	if off or not is_instance_valid(world):
 		return
 	_words = _words.filter(func(w: Variant) -> bool: return is_instance_valid(w))
+	for w: Label3D in _words:   # the newest word wins its spot, or they pile up unreadable
+		if w.position.distance_to(pos) < 4.0: w.queue_free()
 	if _words.size() >= MAX_WORDS:
 		_words.pop_front().queue_free()
 	var l := Label3D.new()
