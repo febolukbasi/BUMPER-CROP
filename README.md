@@ -87,6 +87,7 @@ tests/test.sh soak            # bots through every mode, arena, twist and chaos 
 tests/test.sh balance         # do some carts win too often?
 tests/net.sh 100 5            # host + 2 clients, 100 ms each way, 5% loss, one reconnects
 tests/shots.sh OUTDIR         # screenshots (Linux, needs xvfb)
+tests/shots.sh ui             # plays through real key presses and every menu
 ```
 Try lag yourself: run two copies, adding `-- --windowed --lag=60 --loss=2` to each.
 

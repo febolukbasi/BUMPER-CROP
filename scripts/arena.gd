@@ -138,8 +138,8 @@ func _layout(rng: RandomNumberGenerator, mode: String) -> void:
 				if not (open and s == 0):
 					_add("bumper", Vector3(s * 5.5 + rng.randf_range(-.8, .8), 0, -9.0 - (3.5 if s == 0 else 0.0)), 1.5)
 			if rng.randf() < .5 and not open: _add("bumper", Vector3(rng.randf_range(-3, 3), 0, 4), 1.2)
-			_add("ramp", Vector3(-half + 4, 0, 6), 2.0, {"yaw": 0.0})
-			_add("ramp", Vector3(half - 4, 0, 6), 2.0, {"yaw": 0.0})
+			_add("ramp", Vector3(-half + 1.8, 0, 6), 2.0, {"yaw": 0.0})
+			_add("ramp", Vector3(half - 1.8, 0, 6), 2.0, {"yaw": 0.0})
 			if not open:
 				set_tiles([94, 95], OPEN)
 				_tile_y[94] = -30
@@ -274,7 +274,7 @@ func _flip(b: Body, f: Dictionary, i: int, t: float) -> void:
 	if d > reach or d < .001:
 		return
 	var n := away / d
-	b.position += n * (reach - d)
+	b.move_and_collide(n * (reach - d))   # never through a wall
 	var swing := (flipper_dir(f, t) - flipper_dir(f, t - .02)) / .02 * along   # surface speed at the contact
 	var into := (b.vel - swing).dot(n)
 	if into < 0.0:

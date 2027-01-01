@@ -484,7 +484,7 @@ func _bank(dt: float) -> void:
 		var d := flat.length()
 		if d < c.radius + 1.9 and c.position.y < 4.0:   # the truck itself is solid
 			var n := flat.normalized()
-			c.position += n * (c.radius + 1.9 - d)
+			c.move_and_collide(n * (c.radius + 1.9 - d))
 			var into := -c.vel.dot(n)
 			if into > 0.0: c.vel += n * into * 1.4
 		if d > 5.0 + c.radius * .5 or c.parts.is_empty():

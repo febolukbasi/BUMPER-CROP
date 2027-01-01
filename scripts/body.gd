@@ -45,12 +45,13 @@ func teleport(p: Vector3) -> void:
 
 ## Returns the strongest wall hit speed this step.
 func glide(dt: float) -> float:
+	if position.y > 16.0: vel.y = minf(vel.y, 0.0)   # the sky has a lid, well below the top of the walls
 	var motion := vel * dt
 	var hit := 0.0
 	grounded = false
 	wall_time += dt
-	# Over a hole the floor simply stops existing for this body.
-	collision_mask = WALL_LAYER if game.arena.hole_at(position) else FLOOR_LAYER | WALL_LAYER
+	# Over a hole the floor simply stops existing for this body, and it stays gone once sunk in, or the slab would squeeze it out sideways.
+	collision_mask = WALL_LAYER if position.y < 0.0 or game.arena.hole_at(position) else FLOOR_LAYER | WALL_LAYER
 	for i in 4:
 		var c := move_and_collide(motion)
 		if not c:

@@ -118,6 +118,12 @@ func test_bump() -> void:
 	a.set_state(s)
 	for i in 60: a.step(1, .4, Car.DASH if i < 30 else 0, 1.0 / 60.0)
 	check(end.distance_to(a.position) < .01, "replaying the same inputs gives the same path")
+	a.teleport(Vector3(0, 3, g.arena.half - 3))
+	a.vel = Vector3(0, 60, 30)
+	for i in 120:
+		a.vel.y += 20.0 / 60.0   # much less gravity than any twist
+		a.glide(1.0 / 60.0)
+	check(a.position.z < g.arena.half and a.position.y < 20.0, "nothing flies over the walls")
 
 
 ## Fires every ability at a rival straight ahead and checks that it does its job, then that bracing counters it.
@@ -254,18 +260,26 @@ func test_soak() -> void:
 		if a.begins_with("--shard="):
 			shard = int(a.get_slice("=", 1).get_slice("/", 0))
 			of = int(a.get_slice("/", 1))
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="): only = a.get_slice("=", 1)
 	for i in jobs.size():
-		if i % of == shard: await _soak_one(jobs[i])
+		if only and only != jobs[i].mode + "/" + jobs[i].arena: continue
+		if i % of == shard or only: await _soak_one(jobs[i])
 
 
 func _soak_one(job: Dictionary) -> void:
-	seed(hash(job))
+	var salt := ""   # --salt=x plays the same matches with other dice
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--salt="): salt = a.get_slice("=", 1)
+	seed(hash(job) + (hash(salt) if salt else 0))
 	var n := 8
 	var g := make_game(n, job.merged({"quick": true, "skill": 1 + randi() % 2}), self)
 	var done := [false]
 	g.finished.connect(func() -> void: done[0] = true)
 	var still := {}
 	var worst := 0.0
+	var where := ""
 	var falls := 0
 	var hits := 0
 	var last := {}
@@ -289,7 +303,9 @@ func _soak_one(job: Dictionary) -> void:
 				big = maxi(big, c.parts.size())
 			if t % 60 == 0 and g.phase == "play" and c.bubble_t <= 0.0:
 				still[c.id] = still.get(c.id, 0) + 1 if last.get(c.id, Vector3.INF).distance_to(c.position) < .5 else 0
-				worst = maxf(worst, still[c.id])
+				if still[c.id] > worst:
+					worst = still[c.id]
+					where = "at %s r%.1f stun%.1f" % [c.position.snappedf(.1), c.radius, c.stun_t]
 				last[c.id] = c.position
 	var scores := g.cars.values().map(func(c: Car) -> int: return c.score)
 	for c: Car in g.cars.values():
@@ -297,7 +313,7 @@ func _soak_one(job: Dictionary) -> void:
 		hits += c.awards.get("stolen", 0)
 	var label := "%s/%s %s%s" % [job.mode, job.arena, ",".join(job.get("force_twists", ["random x2"])), job.get("force_chaos", "")]
 	var ok: bool = bad == "" and worst < 7 and (done[0] or job.mode == "just")
-	check(ok, "%-34s %4ds stuck<=%d stolen %d falls %d things<=%d pile %.1f/%d scores %s %s %s" % [label, t / 60, worst, hits, falls, most, pile / maxi(samples, 1), big, scores, g.team_score if g.use_teams else "", bad])
+	check(ok, "%-34s %4ds stuck<=%d %s stolen %d falls %d things<=%d pile %.1f/%d scores %s %s %s" % [label, t / 60, worst, where if worst > 2 else "", hits, falls, most, pile / maxi(samples, 1), big, scores, g.team_score if g.use_teams else "", bad])
 	g.queue_free()
 	await ticks(3)
 
@@ -345,6 +361,102 @@ func test_net() -> void:
 		print("  info ping %d ms, correction median %.2f m, p90 %.2f m, p99 %.2f m" % [Net.rtt * 1000, errors[errors.size() / 2], errors[errors.size() * 9 / 10], errors[errors.size() * 99 / 100]])
 		if first_car != -2: check(g.my_car == first_car, "reconnecting returned the same car (%d, %d)" % [first_car, g.my_car])
 	else: print("  info host sent %d KB/s" % (Net.bytes_out / 21000))
+
+
+func tap(key: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 3: await get_tree().process_frame
+
+
+func hold(key: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+## Plays as a person would, through real key events. Needs a display (see shots.sh ui).
+func test_ui() -> void:
+	RenderingServer.render_loop_enabled = false
+	var main: Node = load("res://main.tscn").instantiate()
+	add_child(main)
+	await ticks(5)
+	main.solo()
+	main.room.cfg.merge({"mode": "just", "arena": "carnival", "quick": true, "cars": 2, "force_twists": [], "skill": 0}, true)
+	main.start_match()
+	await ticks(60)
+	var g: Game = main.game
+	var me: Car = g.cars[g.my_car]
+	var start := me.position
+	hold(KEY_W, true)
+	await ticks(50)
+	check(me.position.distance_to(start) > 3.0, "W drives")
+	hold(KEY_SPACE, true)
+	await ticks(30)
+	check(me.charge > .3, "holding Space charges")
+	hold(KEY_SPACE, false)
+	await ticks(3)
+	check(me.dash_t > 0.0, "letting go dashes")
+	hold(KEY_W, false)
+	me.stun_t = 0.0
+	me.brace_cd = 0.0
+	await tap(KEY_SHIFT)
+	check(me.brace_cd > 0.0, "Shift braces")
+	me.abilities = [["pogo", 5]]
+	me.ability_cd = [0.0, 0.0, 0.0]
+	me.stun_t = 0.0
+	await tap(KEY_1)
+	check(me.ability_cd[0] > 0.0, "1 uses an ability")
+	var was: bool = main.cam.first
+	await tap(KEY_C)
+	await ticks(5)
+	check(main.cam.first != was and me.look.first_person == main.cam.first, "C switches camera")
+	await tap(KEY_ESCAPE)
+	check(main.pause != null and get_tree().paused, "Esc pauses a solo game")
+	await tap(KEY_ESCAPE)
+	check(main.pause == null and not get_tree().paused, "Esc again resumes")
+	await tap(KEY_F1)
+	check(main.tuning != null, "F1 opens tuning")
+	await tap(KEY_F1)
+	check(main.tuning == null, "F1 closes it")
+	await tap(KEY_T)
+	check(main.hud._chat_edit.visible, "T opens chat")
+	main.hud._chat_edit.text = "hello"
+	await tap(KEY_ENTER)
+	check(not main.hud._chat_edit.visible and main.hud._chat.get_child_count() == 1, "Enter sends it")
+	await tap(KEY_Z)
+	check(me.look._emote != null, "Z emotes")
+	main.end_match()
+	await ticks(5)
+	check(main.game == null and main.menu._where == "room", "back to the room")
+	main.room.cfg.merge({"mode": "crop", "length": 15.0, "cars": 8, "skill": 2}, true)
+	main.start_match()
+	g = main.game
+	for i in 2400:
+		await get_tree().physics_frame
+		if main.hud._results: break
+	await ticks(200)
+	check(main.hud._results != null and not g.results.awards.is_empty(), "match ends with results and awards")
+	check(g.clip_time >= 0.0, "replay is playing")
+	check(Save.settings.unlock_all or not main.hud.unlocked.is_empty(), "something was unlocked")
+	main.hud.rematch.emit()
+	await ticks(20)
+	check(main.game == g and g.phase == "play" and main.hud._results == null, "rematch starts straight away")
+	main.quit_to_title()
+	for w in ["show_garage", "show_settings", "_show_join"]:
+		main.menu.call(w)
+		await ticks(3)
+		main.menu.back()
+		await ticks(3)
+	check(main.menu._where == "title", "every menu leads back")
+	RenderingServer.render_loop_enabled = true
+	main.queue_free()
+	await ticks(3)
 
 
 ## Do some carts, or the giant, win too much? Same-skill bots, many matches, score share per choice (1.00 = average).
