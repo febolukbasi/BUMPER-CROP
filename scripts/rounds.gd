@@ -5,7 +5,7 @@ extends RefCounted
 const WHEEL_TIME := 5.5
 const COUNT_TIME := 2.4
 const OVER_TIME := 4.5
-const START_PARTS := 3
+const START_PARTS := 4
 
 var g: Game
 var cfg := {}
@@ -78,7 +78,9 @@ func pick_twists() -> Array:
 	if cfg.chaos == 2 and pool.size() > 1:
 		# The second one must not fight the first over the same rule.
 		var used: Array = Content.TWISTS[out[0]].mods.keys()
-		var rest := pool.filter(func(k: String) -> bool: return k != out[0] and not Content.TWISTS[k].mods.keys().any(func(m: String) -> bool: return m in used) and not (used + Content.TWISTS[k].mods.keys()).has_all(["scale", "giant"]) and not (used + Content.TWISTS[k].mods.keys()).has_all(["same", "shuffle"]))
+		for pair: Array in [["scale", "giant"], ["same", "shuffle"]]:
+			if pair[0] in used or pair[1] in used: used = used + pair
+		var rest := pool.filter(func(k: String) -> bool: return not Content.TWISTS[k].mods.keys().any(func(m: String) -> bool: return m in used))
 		if not rest.is_empty(): out.append(rest.pick_random())
 	return out
 
@@ -159,13 +161,12 @@ func _plan_tiles(length: float) -> void:
 	_tile_plan.clear()
 	if g.mode != "last": return
 	var order := range(Arena.N * Arena.N)
-	order.sort_custom(func(a: int, b: int) -> bool: return a < b)
 	var weight := {}
 	for i: int in order: weight[i] = g.arena.tile_pos(i).length() + randf() * 9.0
 	order.sort_custom(func(a: int, b: int) -> bool: return weight[a] > weight[b])
 	# Lose most of the floor by 75% of the time; the last island shrinks slowly after that.
 	for i in order.size() - 2:
-		_tile_plan.append([5.0 + (length * .72) * pow(float(i) / order.size(), .85), order[i]])
+		_tile_plan.append([9.0 + (length * .7) * pow(float(i) / order.size(), .7), order[i]])
 
 
 func tick(dt: float) -> void:
@@ -252,9 +253,9 @@ func _play(dt: float) -> void:
 	# keep some loose junk lying about
 	_junk_t -= dt
 	if _junk_t <= 0.0:
-		_junk_t = 1.6
+		_junk_t = 1.1
 		var loose := g.things.values().filter(func(t: Thing) -> bool: return t.kind == "junk").size()
-		if loose < 5 + g.cars.size():
+		if loose < 8 + g.cars.size():
 			g.spawn("junk", _somewhere() + Vector3.UP * 9.0, Vector3.ZERO, {"type": Content.PARTS.keys().pick_random(), "col": randi() % 8})
 
 
@@ -486,10 +487,12 @@ func _bank(dt: float) -> void:
 			c.position += n * (c.radius + 1.9 - d)
 			var into := -c.vel.dot(n)
 			if into > 0.0: c.vel += n * into * 1.4
-		if d > 5.0 + c.radius * .5 or c.parts.is_empty(): continue
+		if d > 5.0 + c.radius * .5 or c.parts.is_empty():
+			_bank_t[c.id] = .7   # stop by on purpose: driving past doesn't count
+			continue
 		_bank_t[c.id] = _bank_t.get(c.id, 0.0) - dt
 		if _bank_t[c.id] > 0.0: continue
-		_bank_t[c.id] = .22
+		_bank_t[c.id] = .25
 		var p: Array = c.parts.pop_front()
 		var worth := part_value(p)
 		if g.mods.backwards and c.vel.dot(c.forward()) < -1.0: worth *= 2
@@ -521,7 +524,7 @@ func _hot_goose(dt: float) -> void:
 	if g.goose_t > 0.0: return
 	for c: Car in g.active_cars():
 		if c.has(Car.HOT):
-			g.ev("word", ["THE GOOSE IS DONE WITH YOU", c.position + Vector3.UP * 3, "ff5d5d", 1.2, "explode"])
+			g.ev("banner", ["THE GOOSE IS DONE WITH %s" % c.nick.to_upper(), 2.2, "explode"])
 			_out(c)
 			break
 	if g.active_cars().size() <= 1: _end_round()

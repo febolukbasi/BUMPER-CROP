@@ -581,7 +581,10 @@ func _ev_bump(a: int, v: int, power: float, pos: Vector3, dir: Vector3, label: S
 	Fx.puff(pos, clampi(int(power * .4), 2, 10))
 	Fx.add_shake(clampf(power * .035, 0.0, .9), pos)
 	var word := label if label != "" else ("BONK!" if power > 9.0 else "bonk")
-	Fx.word(word, pos + Vector3.UP * 1.8, Color("ff5d5d") if big else Color("ffe14d"), clampf(power * .07, .6, 2.0))
+	# Your own hits shout. Other people's only get a word if they're worth looking at.
+	var mine := a == my_car or v == my_car or my_car < 0
+	if mine or power > 13.0:
+		Fx.word(word, pos + Vector3.UP * 1.8, Color("ff5d5d") if big else Color("ffe14d"), clampf(power * .07, .6, 2.0) * (1.0 if mine else .5), .9 if mine else .5)
 	if got > 0 and att and att.look and not Fx.off:
 		for i in mini(got, 3): _fly_part(vic, att, i)
 	var fun := power + got * 2.0 + (8.0 if label != "" else 0.0) + (6.0 if att and vic.radius > att.radius * 1.4 else 0.0)
@@ -935,6 +938,7 @@ func _send_snapshot() -> void:
 
 
 var _last_snap := -1.0
+var correction := 0.0      # how far the host's last answer moved our own car, in metres
 func _take_snapshot(head: PackedFloat32Array, a: PackedFloat32Array) -> void:
 	if head.size() != 7 or head[6] <= _last_snap or arena.key == "": return   # late packet
 	_last_snap = head[6]
@@ -957,6 +961,7 @@ func _take_snapshot(head: PackedFloat32Array, a: PackedFloat32Array) -> void:
 				clock += 1.0 / 60.0
 				c.step(p[1], p[2], p[3], 1.0 / 60.0)
 			replaying = false
+			correction = old.distance_to(c.position)
 		else:
 			_steer[c.id] = a[o + 26]
 			# Guess where they are on the same timeline as our own predicted car.

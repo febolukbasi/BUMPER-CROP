@@ -9,7 +9,7 @@ const TOON := "
 shader_type spatial;
 uniform int pattern = 0;
 uniform vec3 pattern_color : source_color = vec3(1.0);
-uniform float flash = 0.0;
+uniform float shine = 0.35;
 varying vec3 obj;
 void vertex() { obj = VERTEX; }
 void fragment() {
@@ -26,13 +26,13 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	EMISSION = c * (1.0 - COLOR.a) * 1.6 + c * rim * 0.35 + vec3(flash);
+	EMISSION = c * (1.0 - COLOR.a) * 1.6 + c * rim * 0.3;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT) * ATTENUATION;
 	float band = smoothstep(0.02, 0.1, nl) * 0.65 + smoothstep(0.5, 0.58, nl) * 0.35;
 	DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
-	SPECULAR_LIGHT += smoothstep(0.965, 0.98, dot(NORMAL, normalize(VIEW + LIGHT))) * 0.35 * band * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += smoothstep(0.965, 0.98, dot(NORMAL, normalize(VIEW + LIGHT))) * shine * band * LIGHT_COLOR / PI;
 }"
 const OUTLINE := "
 shader_type spatial;
@@ -53,6 +53,7 @@ static func material(outlined := true) -> ShaderMaterial:
 		_flat.shader = Shader.new()
 		_flat.shader.code = TOON
 		_toon = _flat.duplicate()
+		_flat.set_shader_parameter("shine", 0.0)
 		var line := ShaderMaterial.new()
 		line.shader = Shader.new()
 		line.shader.code = OUTLINE
@@ -120,10 +121,11 @@ static func _piece(shape: String, size: Vector3, extra: float, xf: Transform3D, 
 		r *= 0.35
 	elif shape == "cone":
 		r *= 0.2
+	var seg := SEG * 2 if size.x > 3.0 and shape != "box" else SEG
 	for i in RINGS + 1:
-		for j in SEG + 1:
+		for j in seg + 1:
 			var ph := PI * i / RINGS
-			var th := TAU * (j + 0.5) / SEG
+			var th := TAU * (j + 0.5) / seg
 			var d := Vector3(sin(ph) * cos(th), cos(ph), sin(ph) * sin(th))
 			var pos: Vector3
 			var nor := d
@@ -151,10 +153,10 @@ static func _piece(shape: String, size: Vector3, extra: float, xf: Transform3D, 
 			v.append(xf * pos)
 			n.append((xf.basis * nor).normalized())
 	for i in RINGS:
-		for j in SEG:
-			var a := base + i * (SEG + 1) + j
-			var b := a + SEG + 1
+		for j in seg:
+			var a := base + i * (seg + 1) + j
+			var b := a + seg + 1
 			if ring:
-				idx.append_array([a, b, a + 1, a + 1, b, b + 1])
-			else:
 				idx.append_array([a, a + 1, b, a + 1, b + 1, b])
+			else:
+				idx.append_array([a, b, a + 1, a + 1, b, b + 1])

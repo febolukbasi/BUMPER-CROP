@@ -43,7 +43,7 @@ func build(g: Game, arena: String, seed_: int, mode: String) -> void:
 	for i in 8:
 		var a := i * PI / 4
 		var out := half + 2.0 if i % 2 == 0 else half * 1.414 + 2.0 - 3.6
-		_box(Vector3(sin(a) * out, 8, cos(a) * out), Vector3(half * 2 + 4 if i % 2 == 0 else 14.0, 24, 4), a, Body.WALL_LAYER)
+		_box(Vector3(sin(a) * out, 4, cos(a) * out), Vector3(half * 2 + 4 if i % 2 == 0 else 14.0, 48, 4), a, Body.WALL_LAYER)
 	_layout(rng, mode)
 	if not Fx.off:
 		_decorate(d, rng)
@@ -309,13 +309,13 @@ func _decorate(d: Dictionary, rng: RandomNumberGenerator) -> void:
 	e.sky.sky_material = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(d.sky[1]).lerp(Color("b9a8ff"), .5)
-	e.ambient_light_energy = .75
+	e.ambient_light_energy = .42
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, 35, 0)
 	sun.light_color = Color(d.sun)
-	sun.light_energy = 1.05
+	sun.light_energy = .74
 	sun.shadow_enabled = Save.settings.shadows
 	sun.shadow_blur = 1.6
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -324,7 +324,8 @@ func _decorate(d: Dictionary, rng: RandomNumberGenerator) -> void:
 	# floor tiles
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
-	_mm.mesh = Toy.mesh([["box", "ffffff", Vector3(0, -.4, 0), Vector3(cell - .04, .8, cell - .04), Vector3.ZERO, .14]])
+	_mm.mesh = BoxMesh.new()
+	_mm.mesh.size = Vector3(cell - .05, .8, cell - .05)
 	_mm.instance_count = N * N
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = _mm
@@ -459,7 +460,7 @@ func _process(dt: float) -> void:
 		if _tile_y[i] > goal: _tile_y[i] = maxf(goal, _tile_y[i] - dt * (4.0 - _tile_y[i] * 3.0))
 		elif _tile_y[i] < goal: _tile_y[i] = move_toward(_tile_y[i], goal, dt * 60.0)
 		var p := tile_pos(i)
-		p.y = _tile_y[i]
+		p.y = _tile_y[i] - .4
 		var c := _colors[i]
 		if st == WARN:
 			var on := fmod(_clock * 5.0, 1.0) < .5 if flashing else true

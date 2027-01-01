@@ -7,8 +7,8 @@ const TUNE := {
 	"max_speed": [17.0, 8, 32], "accel": [30.0, 8, 70], "brake": [42.0, 10, 90], "turn": [3.5, 1, 7], "grip": [5.0, .5, 15], "drag": [1.6, 0, 6], "gravity": [30.0, 8, 60],
 	"dash_power": [17.0, 4, 36], "dash_min": [8.0, 0, 20], "charge_time": [.7, .1, 2], "dash_cd": [.55, 0, 3],
 	"brace_time": [.38, .1, 1.2], "brace_cd": [1.1, .2, 4],
-	"bounce": [.95, .2, 1.8], "knock": [.34, 0, 1], "pop": [.24, 0, .7], "stun": [.45, 0, 1.5], "spin": [5.0, 0, 15], "protect": [1.5, 0, 4],
-	"steal_at": [9.0, 3, 25], "steal_step": [8.0, 2, 25], "part_slow": [.022, 0, .08], "part_grow": [.035, 0, .1], "part_weight": [.09, 0, .3],
+	"bounce": [.95, .2, 1.8], "knock": [.34, 0, 1], "pop": [.24, 0, .7], "stun": [.45, 0, 1.5], "spin": [5.0, 0, 15], "protect": [2.0, 0, 4],
+	"steal_at": [11.0, 3, 25], "steal_step": [8.0, 2, 25], "part_slow": [.022, 0, .08], "part_grow": [.035, 0, .1], "part_weight": [.09, 0, .3],
 	"squash": [1.0, 0, 2.5], "shake": [1.0, 0, 3], "cam_dist": [7.2, 3, 16], "cam_height": [3.7, 1, 10],
 }
 const SETTINGS := {"fov": 78.0, "fov_first": 92.0, "motion": 1.0, "shake": 1.0, "flashes": true, "text": 1.0, "palette": "Toy box", "sound": .8, "music": .6, "horns": 1.0, "chaos": 1, "banned": [], "unlock_all": false, "first_person": false, "fullscreen": true, "shadows": true}

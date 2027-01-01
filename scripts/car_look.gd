@@ -194,7 +194,7 @@ func _build_driver(d: Dictionary) -> void:
 		hand.position = Vector3(s * .29, 0, .05)
 		arms.add_child(hand)
 	wheel.add_child(arms)
-	cam_seat.position = seat + Vector3(0, .98 + .1 * (sh.y - 1.0), .12)
+	cam_seat.position = seat + Vector3(0, 1.08 + .1 * (sh.y - 1.0), .12)
 	chassis.add_child(cam_seat)
 
 

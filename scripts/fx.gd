@@ -76,6 +76,8 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	shake = move_toward(shake, 0.0, dt * (1.4 + shake * 2.0))
+	for l in _words:
+		if is_instance_valid(l) and l.is_inside_tree(): _fit(l)
 	for i in _music.size():
 		var want := 0.0 if intensity >= i else -60.0
 		_music[i].volume_db = move_toward(_music[i].volume_db, want, dt * (90.0 if want == 0.0 else 30.0))
@@ -150,7 +152,8 @@ func word(text: String, pos: Vector3, color := Color("ffe14d"), size := 1.0, tim
 	l.outline_size = 44
 	l.modulate = color
 	l.outline_modulate = Color("21143d")
-	l.pixel_size = .009 * size * Save.settings.text
+	l.set_meta("size", .009 * size * Save.settings.text)
+	_fit(l)
 	l.position = pos
 	l.scale = Vector3.ONE * .2
 	l.rotation.z = randf_range(-.25, .25)
@@ -163,6 +166,12 @@ func word(text: String, pos: Vector3, color := Color("ffe14d"), size := 1.0, tim
 	t.tween_property(l, "modulate:a", 0.0, .2)
 	t.parallel().tween_property(l, "outline_modulate:a", 0.0, .2)
 	t.tween_callback(l.queue_free)
+
+
+## Keeps words readable: never wallpaper when close, never specks when far.
+func _fit(l: Label3D) -> void:
+	var cam := world.get_viewport().get_camera_3d()
+	l.pixel_size = l.get_meta("size") * (clampf(cam.global_position.distance_to(l.position) / 12.0, .18, 1.5) if cam else 1.0)
 
 
 func _make_star() -> ArrayMesh:
