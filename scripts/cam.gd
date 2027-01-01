@@ -14,7 +14,7 @@ var _watch := 0
 
 func _ready() -> void:
 	first = Save.settings.first_person
-	near = .06
+	near = .16
 	far = 220.0
 	current = true
 
@@ -70,7 +70,11 @@ func _process(dt: float) -> void:
 
 func _orbit(at: Vector3, dist: float, height: float, dt: float) -> void:
 	_yaw += dt * .25
-	global_position = at + Vector3(sin(_yaw) * dist, height, cos(_yaw) * dist)
+	var p := at + Vector3(sin(_yaw) * dist, height, cos(_yaw) * dist)
+	if dist < game.arena.half:   # close-ups stay inside the walls
+		p.x = clampf(p.x, -game.arena.half, game.arena.half)
+		p.z = clampf(p.z, -game.arena.half, game.arena.half)
+	global_position = p
 	look_at(at + Vector3.UP, Vector3.UP)
 	fov = 65.0
 	_pos = at

@@ -20,6 +20,7 @@ var glow: MeshInstance3D
 var tag := Label3D.new()
 var bubble := MeshInstance3D.new()
 var flame: MeshInstance3D
+var goose: MeshInstance3D
 var eyes := []
 var wheels := []
 var first_person := false
@@ -89,6 +90,9 @@ func setup(c: Car) -> void:
 	flame.position = Vector3(0, .8, 1.3)
 	flame.visible = false
 	chassis.add_child(flame)
+	goose = Toy.node(Thing.LOOKS.goose)
+	goose.visible = false
+	add_child(goose)
 	# floor ring = player identity, so nothing else in the game may use one
 	ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -344,6 +348,12 @@ func update(pos: Vector3, yaw: float, steer: float, dt: float) -> void:
 	ring.scale = Vector3(s, .15, s) * (1.0 + (.12 * sin(_t * 18.0) if car.protect_t > 0.0 else 0.0))
 	glow.scale = Vector3.ONE * s
 	flame.visible = car.rocket_t > 0.0
+	goose.visible = car.has(Car.HOT)
+	if goose.visible:   # angrier the closer it is to done
+		var rage := clampf(1.0 - car.game.goose_t / 12.0, 0.0, 1.0)
+		goose.position = Vector3(0, 2.5 * s + absf(sin(_t * (6.0 + rage * 14.0))) * .3, .5 if not first_person else -1.6)
+		goose.rotation = Vector3(sin(_t * 20.0) * .3 * rage, sin(_t * 3.0) * .8, sin(_t * 17.0) * .25 * rage)
+		goose.scale = Vector3.ONE * (1.0 + rage * .35)
 	flame.scale = Vector3.ONE * (1.0 + .3 * sin(_t * 50.0))
 	bubble.visible = car.bubble_t > 0.0 or car.brace_t > 0.0
 	bubble.scale = Vector3.ONE * s * ((3.5 + .12 * sin(_t * 8.0)) if car.bubble_t > 0.0 else 2.7)

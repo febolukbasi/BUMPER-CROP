@@ -66,7 +66,7 @@ func refresh_stats() -> void:
 	var t := Save.tune
 	var scale_: float = game.mods.scale * big * (.55 if has(GHOST) else 1.0)
 	var n := 0 if has(GHOST) else parts.size()
-	var w: float = .12 * s[1]
+	var w: float = .085 * s[1]
 	set_radius(scale_ * (1.0 + minf(n * t.part_grow, .8)))
 	mass = (1.0 + w) * (1.0 + n * t.part_weight) * scale_ * scale_
 
@@ -117,12 +117,12 @@ func step(throttle: float, steer: float, btn: int, dt: float) -> void:
 	else:
 		vf *= exp(-t.drag * dt * (1.0 if grounded and not floating else .3) * mods.grip)
 	# sideways slip: this one number is most of the "slightly slippery" feel
-	vs *= exp(-t.grip * (1.0 + .1 * stat[2]) * mods.grip * control * air * (.5 if charge > 0.0 else 1.0) * dt)
+	vs *= exp(-t.grip * (1.0 + .15 * stat[2]) * mods.grip * control * air * (.5 if charge > 0.0 else 1.0) * dt)
 	var y := vel.y
 	vel = fwd * vf + side * vs
 	vel.y = y - g * dt
 	# steering: turns even at a standstill, like a real bumper car
-	var rate: float = t.turn * (.72 + .28 * clampf(absf(vf) / 8.0, 0, 1)) * control * (.3 if rocket_t > 0.0 else 1.0) * (.65 if dash_t > 0.0 else 1.0)
+	var rate: float = t.turn * (1.0 + .035 * stat[2]) * (.72 + .28 * clampf(absf(vf) / 8.0, 0, 1)) * control * (.3 if rocket_t > 0.0 else 1.0) * (.65 if dash_t > 0.0 else 1.0)
 	if vf < -1.0 and throttle < 0.0:
 		steer = -steer
 	spin *= exp(-3.2 * dt)

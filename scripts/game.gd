@@ -159,8 +159,7 @@ func _ev_round(info: Dictionary) -> void:
 	mods = Content.BASE_MODS.duplicate()
 	for t: String in twists: mods.merge(Content.TWISTS[t].mods, true)
 	if not Net.host:
-		for k: String in info.tune:
-			if Save.tune.has(k): tune_backup(k, info.tune[k])
+		Save.borrow_tune(info.tune)
 	for t: Thing in things.values(): t.remove()
 	things.clear()
 	for l: Dictionary in links: _cut(l)
@@ -182,16 +181,6 @@ func _ev_round(info: Dictionary) -> void:
 	for c: Car in cars.values():
 		c.big = 2.2 if c.id == info.giant else 1.0
 		if c.look: c.look.dance_t = .001
-
-
-var _real_tune := {}
-func tune_backup(k: String, v: float) -> void:
-	if not _real_tune.has(k): _real_tune[k] = Save.tune[k]
-	Save.tune[k] = v
-
-
-func restore_tune() -> void:
-	for k: String in _real_tune: Save.tune[k] = _real_tune[k]
 
 
 func _ev_phase(p: String, t: float) -> void:
@@ -422,6 +411,11 @@ func nearest(c: Car, reach: float) -> Car:
 		if o != c and enemies(c, o) and c.position.distance_to(o.position) < reach:
 			if not best or c.position.distance_squared_to(o.position) < c.position.distance_squared_to(best.position): best = o
 	return best
+
+
+## Older parts are worth more: 1 when fresh, up to 5.
+func part_value(p: Array) -> int:
+	return 1 + mini(4, int((clock - p[2]) / 9.0))
 
 
 func rank_value(c: Car) -> float:
@@ -705,7 +699,7 @@ func car_of_peer(peer: int) -> Car:
 
 
 func _physics_process(dt: float) -> void:
-	if arena.key == "": return
+	if arena.key == "" or (Net.host and not rules): return   # the connection just dropped, main is closing us
 	_tick += 1
 	if Net.host: _host_tick(dt)
 	else: _client_tick(dt)

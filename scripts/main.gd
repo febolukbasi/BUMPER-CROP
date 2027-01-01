@@ -12,6 +12,7 @@ var tuning: Control
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	menu = Menu.new(self)
 	add_child(menu)
 	Net.received.connect(_on_net)
@@ -38,7 +39,7 @@ func _auto() -> void:
 	if "--solo" in args: solo()
 	if "--go" in args: start_match()
 	for a in args:
-		if a.begins_with("--join="): Net.join_room(Net.make_code("127.0.0.1", Net.PORT) if a == "--join=local" else a.get_slice("=", 1))
+		if a.begins_with("--join="): Net.join_room(Net.make_code("127.0.0.1", int(a.get_slice(":", 1))) if a.begins_with("--join=local:") else a.get_slice("=", 1))
 	if "--bot" in args and game: game.bot_inputs = true
 
 
@@ -192,6 +193,7 @@ func start_match() -> void:
 func _open_game() -> void:
 	_close_game()
 	game = Game.new()
+	game.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(game)
 	cam = Cam.new()
 	cam.game = game
@@ -211,7 +213,7 @@ func _open_game() -> void:
 
 func _close_game() -> void:
 	if game:
-		game.restore_tune()
+		Save.return_tune()
 		game.queue_free()
 		game = null
 	_set_pause(false)
@@ -237,7 +239,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _set_pause(on: bool) -> void:
-	get_tree().set_meta("menu_open", on or tuning != null)
+	get_tree().set_meta("menu_open", on)
+	get_tree().paused = on and not Net.online   # friends won't wait, bots will
 	if pause:
 		pause.queue_free()
 		pause = null

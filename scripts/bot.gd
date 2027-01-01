@@ -90,7 +90,7 @@ func _decide(g: Game, c: Car) -> void:
 	match g.mode:
 		"crop":
 			var value := 0
-			for p: Array in c.parts: value += g.rules.part_value(p)
+			for p: Array in c.parts: value += g.part_value(p)
 			if value > 16 + skill * 7 + int(8.0 * sin(_phase)) or (g.phase_t < 15.0 and value > 0): want = g.truck_pos(g.clock + .4)
 		"ball":
 			for t: Thing in g.things.values():

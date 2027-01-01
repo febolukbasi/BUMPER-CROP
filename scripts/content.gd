@@ -96,9 +96,9 @@ const MODES := {
 }
 const ARENAS := {
 	"carnival": {"name": "Carnival", "tip": "Mind the trapdoors.", "half": 21.0, "floor": ["5b4bb5", "6d5cd0"], "wall": "ff5d8f", "trim": "ffd21f", "sky": ["3a2a78", "ff8fb8"], "sun": "fff0d8"},
-	"breakfast": {"name": "Breakfast Table", "tip": "Syrup is slow. Pancakes are not.", "half": 21.0, "floor": ["e8f0ff", "9cc4f5"], "wall": "e0a060", "trim": "ffffff", "sky": ["8fd0ff", "fff0c8"], "sun": "fff3d6"},
-	"bath": {"name": "Bath Time", "tip": "The water is rising. Bump the plug to let it out.", "half": 20.0, "floor": ["bfeaf0", "d6f5f7"], "wall": "ffffff", "trim": "ff9ac0", "sky": ["7fc8e8", "e6fbff"], "sun": "ffffff"},
-	"pinball": {"name": "Pinball", "tip": "You are the ball.", "half": 22.0, "floor": ["23305e", "2c3d78"], "wall": "35d0c8", "trim": "ffd21f", "sky": ["141a38", "4a3a8a"], "sun": "e8e0ff"},
+	"breakfast": {"name": "Breakfast Table", "tip": "Syrup is slow. Pancakes are not.", "half": 21.0, "floor": ["cfd9ec", "7fb0ea"], "wall": "e0a060", "trim": "ffffff", "sky": ["8fd0ff", "fff0c8"], "sun": "fff3d6"},
+	"bath": {"name": "Bath Time", "tip": "The water is rising. Bump the plug to let it out.", "half": 20.0, "floor": ["a9dbe4", "c2eaee"], "wall": "ffffff", "trim": "ff9ac0", "sky": ["7fc8e8", "e6fbff"], "sun": "ffffff"},
+	"pinball": {"name": "Pinball", "tip": "You are the ball.", "half": 22.0, "floor": ["33468c", "4059a8"], "wall": "35d0c8", "trim": "ffd21f", "sky": ["141a38", "4a3a8a"], "sun": "e8e0ff"},
 }
 
 # ---------------------------------------------------------------- carts

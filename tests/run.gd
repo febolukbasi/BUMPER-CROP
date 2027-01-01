@@ -13,7 +13,7 @@ func check(ok: bool, what: String) -> void:
 func _ready() -> void:
 	var what := "bump"
 	for a in OS.get_cmdline_user_args():
-		if not a.begins_with("--"): what = a
+		if a != "" and not a.begins_with("--"): what = a
 	await get_tree().process_frame
 	await call("test_" + what)
 	print("%s: %s" % [what, "PASSED" if fails == 0 else "%d FAILED" % fails])
@@ -120,6 +120,112 @@ func test_bump() -> void:
 	check(end.distance_to(a.position) < .01, "replaying the same inputs gives the same path")
 
 
+## Fires every ability at a rival straight ahead and checks that it does its job, then that bracing counters it.
+func test_abilities() -> void:
+	var g := make_game(3, {"quick": true, "force_twists": [], "length": 100000.0}, self)
+	await ticks(40)
+	for c: Car in g.cars.values(): c.peer = 99   # nobody drives
+	g.arena.features.clear()
+	for n in g.arena.get_children(): if n is StaticBody3D and n.position.length() < 20 and n.position.y > 0: n.queue_free()
+	g.rules._trap_t = 1e9
+	g.rules._chaos.clear()
+	var a: Car = g.cars[0]
+	var b: Car = g.cars[1]
+	var far: Car = g.cars[2]
+	var reset := func(list: Array, gap: float) -> void:
+		for t: Thing in g.things.values(): g.drop(t)
+		g.rules._gift_t = 1e9
+		g.rules._junk_t = 1e9
+		g._later.clear()
+		g.magnets.clear()
+		g.jam_trails.clear()
+		for l: Dictionary in g.links.duplicate(): g.ev("unlink", [l.a, l.b])
+		for c: Car in [a, b, far]:
+			g.rules._place(c, Vector3.ZERO)
+			c.protect_t = 0.0
+			c.yaw = 0.0
+			c.parts = [["tyre", c.id, 0.0], ["tyre", c.id, 0.0], ["tyre", c.id, 0.0]]
+			c.abilities = []
+		a.abilities = list.map(func(k: String) -> Array: return [k, 3])
+		a.ability_cd = [0.0, 0.0, 0.0]
+		a.teleport(Vector3(0, 1.1, 8))
+		b.teleport(Vector3(0, 1.1, 8 - gap))
+		far.teleport(Vector3(4, 1.1, 8 - gap))
+	var run := func(n: int, seen: Callable) -> bool:
+		Abilities.use(g, a, 0)
+		for i in n:
+			await get_tree().physics_frame
+			if seen.call(): return true
+		return false
+	var kinds := func(k: String) -> bool: return g.things.values().any(func(t: Thing) -> bool: return t.kind == k)
+	reset.call(["glove"], 5.0)
+	check(await run.call(60, func() -> bool: return b.vel.z < -5.0 and b.parts.size() < 3), "glove punches and steals")
+	reset.call(["glove"], 5.0)
+	b.brace_t = 1.0
+	check(not await run.call(60, func() -> bool: return b.parts.size() < 3), "brace stops the glove")
+	reset.call(["glove", "magnet"], 12.0)
+	b.teleport(Vector3(5, 1.1, -3))
+	far.teleport(Vector3(-15, 1.1, 12))
+	check(await run.call(90, func() -> bool: return b.parts.size() < 3), "magnet + glove homes in on someone off to the side")
+	reset.call(["plunger"], 8.0)
+	check(await run.call(60, func() -> bool: return g.links.size() == 1), "plunger grabs")
+	await ticks(30)
+	a.ability_cd = [0.0, 0.0, 0.0]
+	Abilities.use(g, a, 0)
+	check(g.links.is_empty() and b.vel.length() > 15.0, "and lets go with a fling (%.0f m/s)" % b.vel.length())
+	reset.call(["magnet"], 6.0)
+	g.spawn("junk", Vector3(6, .5, 10), Vector3.ZERO, {"type": "cone", "col": 1})
+	check(await run.call(120, func() -> bool: return a.parts.size() > 3), "magnet pulls in parts")
+	reset.call(["magnet"], 6.0)
+	check(await run.call(60, func() -> bool: return b.position.distance_to(far.position) < 2.6), "magnet sticks two rivals together")
+	reset.call(["pogo"], 6.0)
+	check(await run.call(40, func() -> bool: return a.position.y > 3.5), "pogo jumps over a car")
+	reset.call(["bubble"], 8.0)
+	check(await run.call(80, func() -> bool: return b.bubble_t > 2.0 and b.position.y > 1.6), "bubble traps and lifts")
+	reset.call(["bubble", "rocket"], 12.0)
+	check(await run.call(80, func() -> bool: return b.bubble_t > 2.0 and b.vel.length() > 20.0), "bubble + rocket sends it flying")
+	reset.call(["blower"], 5.0)
+	g.spawn("duck", Vector3(-1.5, .6, 3), Vector3.ZERO)
+	check(await run.call(40, func() -> bool: return b.vel.z < -6.0 and g.things.values().any(func(t: Thing) -> bool: return t.kind == "duck" and t.vel.z < -6.0)), "leaf blower pushes cars and ducks")
+	reset.call(["blower", "jam"], 7.0)
+	check(await run.call(80, func() -> bool: return b.jam_t > 0.0 or far.jam_t > 0.0), "jam + leaf blower makes a jam storm")
+	reset.call(["jam"], 14.0)
+	check(await run.call(60, func() -> bool: return kinds.call("jam")), "jam leaves a trail")
+	b.teleport(a.position + Vector3.UP * .1)
+	a.teleport(Vector3(12, 1.1, 0))
+	await ticks(12)
+	check(b.jam_t > 0.0 and a.jam_t <= 0.0, "jam slows others, not its owner")
+	reset.call(["swap"], 14.0)
+	b.parts.append_array([["tyre", 1, 0.0], ["tyre", 1, 0.0]])
+	check(await run.call(80, func() -> bool: return a.position.z < -4.0 and b.position.z > 6.0), "swap trades places with the leader")
+	reset.call(["swap"], 14.0)
+	b.parts.append_array([["tyre", 1, 0.0], ["tyre", 1, 0.0]])
+	Abilities.use(g, a, 0)
+	await ticks(38)
+	b.brace_t = .5
+	await ticks(20)
+	check(a.position.z > 6.0, "brace refuses a swap")
+	reset.call(["trombone"], 5.0)
+	check(await run.call(60, func() -> bool: return b.scramble_t > 3.0 and b.vel.length() > 5.0), "trombone pushes and scrambles")
+	reset.call(["rocket"], 14.0)
+	check(await run.call(60, func() -> bool: return a.vel.length() > 28.0), "rocket is very fast")
+	reset.call(["decoy"], 14.0)
+	check(await run.call(40, func() -> bool: return kinds.call("decoy")), "fake car appears")
+	reset.call(["goose"], 6.0)
+	check(await run.call(60, func() -> bool: return kinds.call("goose")), "goose is released")
+	check(await run.call(840, func() -> bool: return g.cars.values().any(func(c: Car) -> bool: return c.awards.get("goosed", 0) > 0)), "goose pecks somebody")
+	reset.call(["glove"], 30.0)
+	a.abilities[0][1] = 1
+	await run.call(60, func() -> bool: return false)
+	check(a.abilities.is_empty(), "an ability falls off when it's used up")
+	g._take(a, b, 1)
+	for w in ["gift", "gift", "gift", "gift", "gift", "gift", "gift", "gift"]:
+		var t := g.spawn("gift", a.position + Vector3.UP, Vector3.ZERO)
+		t.age = 1.0
+		g.rules.open_gift(a, t)
+	check(a.abilities.size() == 3 and a.parts.size() > 4, "gifts fill three ability slots, then give junk")
+
+
 func test_content() -> void:
 	for slot in ["body", "bumper", "wheels", "engine"]:
 		for o: String in Content.CART[slot]:
@@ -199,15 +305,17 @@ func _soak_one(job: Dictionary) -> void:
 ## One side of a real network match, started by tests/net.sh. Bots drive both human cars.
 func test_net() -> void:
 	var out := ""
+	var port := Net.PORT
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.get_slice("=", 1)
+		if a.begins_with("--join="): port = int(a.get_slice(":", 1))
 	var main: Node = load("res://main.tscn").instantiate()
 	add_child(main)
 	var errors := []
 	var start := Time.get_ticks_msec()
 	var left := "--rejoin" not in OS.get_cmdline_user_args()
 	var first_car := -2
-	while Time.get_ticks_msec() - start < 24000:
+	while Time.get_ticks_msec() - start < (28000 if Net.host else 24000):
 		await get_tree().physics_frame
 		var g: Game = main.game
 		if g: g.bot_inputs = true
@@ -217,7 +325,7 @@ func test_net() -> void:
 			first_car = g.my_car
 			main.quit_to_title()
 			for i in 60: await get_tree().physics_frame
-			Net.join_room(Net.make_code("127.0.0.1", Net.PORT))
+			Net.join_room(Net.make_code("127.0.0.1", port))
 		if Net.host and g and Time.get_ticks_msec() - start > 21000: g.set_physics_process(false)
 	var g: Game = main.game
 	if not g:
@@ -236,7 +344,38 @@ func test_net() -> void:
 		check(errors.size() > 300, "played for %d ticks" % errors.size())
 		print("  info ping %d ms, correction median %.2f m, p90 %.2f m, p99 %.2f m" % [Net.rtt * 1000, errors[errors.size() / 2], errors[errors.size() * 9 / 10], errors[errors.size() * 99 / 100]])
 		if first_car != -2: check(g.my_car == first_car, "reconnecting returned the same car (%d, %d)" % [first_car, g.my_car])
-	else: print("  info host sent %d KB/s" % (Net.bytes_out / 24000))
+	else: print("  info host sent %d KB/s" % (Net.bytes_out / 21000))
+
+
+## Do some carts, or the giant, win too much? Same-skill bots, many matches, score share per choice (1.00 = average).
+func test_balance() -> void:
+	var shard := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shard="): shard = int(a.get_slice("=", 1))
+	var sums := {}
+	for m in 4:
+		seed(shard * 100 + m)
+		var g := make_game(8, {"quick": true, "mode": "crop", "arena": Content.ARENAS.keys()[(m + shard) % 4], "force_twists": ["giant"] if m == 3 else [], "length": 60.0}, self)
+		var bodies := Content.CART.body.keys()
+		for c: Car in g.cars.values(): c.design.body = bodies[(c.id + m + shard * 2) % bodies.size()]
+		var done := [false]
+		g.finished.connect(func() -> void: done[0] = true)
+		var giants := {}
+		while not done[0]:
+			await get_tree().physics_frame
+			if g.round_info.giant >= 0: giants[g.round_info.giant] = true
+		var total := 0.0
+		for c: Car in g.cars.values(): total += c.score
+		for c: Car in g.cars.values():
+			var share := c.score * 8.0 / maxf(total, 1.0)
+			var s := Content.stats(c.design)
+			var keys := ["body " + c.design.body]
+			for i in 3: if absi(s[i]) >= 2: keys.append(["speed", "weight", "grip"][i] + (" high" if s[i] > 0 else " low"))
+			if m == 3: keys = ["was giant for a round"] if giants.has(c.id) else []
+			for k: String in keys: sums.get_or_add(k, []).append(share)
+		g.queue_free()
+		await ticks(3)
+	for k: String in sums: print("  share %s %s" % [k, " ".join(sums[k].map(func(x: float) -> String: return "%.2f" % x))])
 
 
 ## Needs a display: xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --fixed-fps 60 --resolution 1280x720 res://tests/run.tscn -- shots --windowed --out=DIR [--only=name]
@@ -253,6 +392,7 @@ func test_shots() -> void:
 		for i in 4: await RenderingServer.frame_post_draw
 		RenderingServer.render_loop_enabled = false
 		get_viewport().get_texture().get_image().save_png(out + name + ".png")
+		print("  info %s: %d draw calls, %d k triangles" % [name, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	# Draw only the frames that get saved. Needs --fixed-fps, and must go if the game ever uses GPU particles.
 	RenderingServer.render_loop_enabled = false
 	Save.settings.unlock_all = true

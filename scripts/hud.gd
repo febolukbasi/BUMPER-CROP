@@ -193,7 +193,7 @@ func _draw_mine(w: float, h: float, me: Car) -> void:
 	_text("BRACE", brace.position + Vector2(40, -14), 18)
 	if game.mode == "crop":
 		var value := 0
-		for p: Array in me.parts: value += 1 + mini(4, int((game.clock - p[2]) / 9.0))
+		for p: Array in me.parts: value += game.part_value(p)
 		_text("Pile: %d part%s, worth %d" % [me.parts.size(), "" if me.parts.size() == 1 else "s", value], Vector2(w * .5, h - 178), 28, Color("8eff9a"))
 	elif game.mode == "goose" and me.has(Car.HOT): _text("YOU HAVE THE GOOSE! BUMP SOMEONE!", Vector2(w * .5, h * .68), 44, Color("ff8a7a"))
 	if me.bubble_t > 0.0: _text("MASH DASH!", Vector2(w * .5, h * .6), 54, Color("7fe8ff"))
@@ -289,7 +289,7 @@ func _show_results() -> void:
 	if game.mode != "just": unlocked = Save.unlock_some()
 	_close_chat()
 	_results = PanelContainer.new()
-	_results.set_anchors_preset(PRESET_CENTER_LEFT)
+	_results.set_anchors_preset(PRESET_TOP_LEFT)
 	_results.position = Vector2(40, 60)
 	_results.custom_minimum_size = Vector2(640, 0)
 	var v := VBoxContainer.new()

@@ -13,7 +13,7 @@ uniform float shine = 0.35;
 varying vec3 obj;
 void vertex() { obj = VERTEX; }
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(COLOR.rgb, vec3(1.25));
 	if (UV.x > 0.5 && pattern > 0) {
 		float p = 0.0;
 		if (pattern == 1) p = step(abs(obj.x), 0.16);
@@ -121,16 +121,18 @@ static func _piece(shape: String, size: Vector3, extra: float, xf: Transform3D, 
 		r *= 0.35
 	elif shape == "cone":
 		r *= 0.2
-	var seg := SEG * 2 if size.x > 3.0 and shape != "box" else SEG
-	for i in RINGS + 1:
+	var longest := maxf(size.x, maxf(size.y, size.z))
+	var seg := SEG * 2 if size.x > 3.0 and shape != "box" else (8 if longest < .4 else SEG)   # detail only where it shows
+	var rings := 5 if longest < .4 else RINGS
+	for i in rings + 1:
 		for j in seg + 1:
-			var ph := PI * i / RINGS
+			var ph := PI * i / rings
 			var th := TAU * (j + 0.5) / seg
 			var d := Vector3(sin(ph) * cos(th), cos(ph), sin(ph) * sin(th))
 			var pos: Vector3
 			var nor := d
 			if ring:
-				ph = TAU * i / RINGS
+				ph = TAU * i / rings
 				var out := Vector3(cos(th), 0, sin(th))
 				nor = out * cos(ph) + Vector3.UP * sin(ph)
 				pos = out * (h.x - h.y) + nor * h.y
@@ -140,7 +142,7 @@ static func _piece(shape: String, size: Vector3, extra: float, xf: Transform3D, 
 				nor = (d / h).normalized()
 			elif shape == "box":
 				pos = d * r + Vector3(signf(d.x) * (h.x - r), signf(d.y) * (h.y - r), signf(d.z) * (h.z - r))
-				if i == 0 or i == RINGS:
+				if i == 0 or i == rings:
 					pos.x = 0.0
 					pos.z = 0.0
 			else:
@@ -152,7 +154,7 @@ static func _piece(shape: String, size: Vector3, extra: float, xf: Transform3D, 
 					pos.z *= t
 			v.append(xf * pos)
 			n.append((xf.basis * nor).normalized())
-	for i in RINGS:
+	for i in rings:
 		for j in seg:
 			var a := base + i * (seg + 1) + j
 			var b := a + seg + 1

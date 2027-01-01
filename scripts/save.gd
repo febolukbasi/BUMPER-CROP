@@ -25,6 +25,7 @@ const AXES := {"gas": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "brake": [JOY_AXIS_TRIGGER_
 
 var settings := SETTINGS.duplicate(true)
 var tune := {}
+var _my_tune := {}   # kept safe while playing with a host's values
 var nick := "Player"
 var token := ""
 var design := {}
@@ -75,6 +76,18 @@ func reset_tune() -> void:
 		tune[k] = float(TUNE[k][0])
 
 
+## In someone else's room, prediction only works if everybody drives by the host's numbers.
+func borrow_tune(t: Dictionary) -> void:
+	if _my_tune.is_empty(): _my_tune = tune.duplicate()
+	for k: String in tune:
+		if t.get(k) is float and is_finite(t[k]): tune[k] = clampf(t[k], TUNE[k][1], TUNE[k][2])
+
+
+func return_tune() -> void:
+	if not _my_tune.is_empty(): tune = _my_tune
+	_my_tune = {}
+
+
 func store() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -83,7 +96,7 @@ func store() -> void:
 	if not f:
 		push_warning("Could not save settings")
 		return
-	f.store_string(JSON.stringify({"settings": settings, "tune": tune, "nick": nick, "token": token, "design": design, "garage": garage, "unlocked": unlocked}))
+	f.store_string(JSON.stringify({"settings": settings, "tune": tune if _my_tune.is_empty() else _my_tune, "nick": nick, "token": token, "design": design, "garage": garage, "unlocked": unlocked}))
 	f.close()
 	DirAccess.rename_absolute(PATH + ".tmp", PATH)
 

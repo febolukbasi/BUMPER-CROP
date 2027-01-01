@@ -24,7 +24,7 @@ var fake_jitter := 0.0
 var fake_loss := 0.0      # 0..1
 var bytes_out := 0
 var _queue := []          # [time, to, kind, args, reliable]
-var _last_reliable := {}
+var _last_reliable := 0.0
 var _ping_t := 0.0
 var _upnp_thread: Thread
 
@@ -49,6 +49,8 @@ func _make_peer(address := "", port := PORT) -> MultiplayerPeer:
 
 func host_room(port := PORT) -> bool:
 	leave()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--port="): port = int(a.get_slice("=", 1))
 	var p := _make_peer("", port)
 	if not p:
 		failed.emit("Port %d is busy. Is another copy already hosting?" % port)
@@ -85,7 +87,7 @@ func leave() -> void:
 	lan_code = ""
 	internet_code = ""
 	_queue.clear()
-	_last_reliable.clear()
+	_last_reliable = 0.0
 
 
 func _fail(why: String) -> void:
@@ -110,8 +112,8 @@ func send(to: int, kind: String, args: Array, reliable := true) -> void:
 			return
 		at += fake_lag * 2.0 + .1   # a lost reliable packet arrives late instead
 	if reliable:
-		at = maxf(at, _last_reliable.get(to, 0.0))
-		_last_reliable[to] = at
+		at = maxf(at, _last_reliable)
+		_last_reliable = at
 	_queue.append([at, to, kind, args.duplicate(true), reliable])
 
 

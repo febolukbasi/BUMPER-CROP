@@ -1,6 +1,6 @@
 # BUMPER CROP: build plan
 
-Status: PLANNING ONLY. Do not build until the owner says "start".
+Status: BUILT. See README.md for progress. Kept for its reasoning; the optional ideas at the end were not built.
 The full spec is the owner's prompt in the original chat session; it wins over this file.
 Priorities: bumping > cartoon feel > smooth multiplayer > abilities and randomness > customization > arenas and modes.
 

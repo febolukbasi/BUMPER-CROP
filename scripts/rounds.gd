@@ -494,15 +494,11 @@ func _bank(dt: float) -> void:
 		if _bank_t[c.id] > 0.0: continue
 		_bank_t[c.id] = .25
 		var p: Array = c.parts.pop_front()
-		var worth := part_value(p)
+		var worth := g.part_value(p)
 		if g.mods.backwards and c.vel.dot(c.forward()) < -1.0: worth *= 2
 		add(c, worth)
 		g.send_parts(c)
 		g.ev("word", ["+%d" % worth, c.position + Vector3.UP * (2.0 + randf()), "8eff9a", .5 + worth * .1, "bank"])
-
-
-func part_value(p: Array) -> int:
-	return 1 + mini(4, int((g.clock - p[2]) / 9.0))
 
 
 func _give_goose(c: Car, fresh := false) -> void:
